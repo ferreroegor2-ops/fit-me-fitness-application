@@ -4,6 +4,28 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>FitMe' — Fitness & Course Mobile</title>
+    <!-- Métadonnées d'installation mobile (PWA / APK) -->
+    <meta name="theme-color" content="#0A0A0A">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="FitMe'">
+    <link id="pwa-manifest" rel="manifest" href="">
+    <script>
+        (function() {
+            const manifest = {
+                name: "FitMe' — Fitness & Course",
+                short_name: "FitMe'",
+                start_url: "./",
+                display: "standalone",
+                background_color: "#FFFFFF",
+                theme_color: "#0A0A0A",
+                orientation: "portrait"
+            };
+            const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+            document.getElementById("pwa-manifest").setAttribute("href", URL.createObjectURL(blob));
+        })();
+    </script>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Tone.js pour le signal sonore minimaliste -->

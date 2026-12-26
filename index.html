@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FitMe' — Fitness & Course Mobile</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js pour le signal sonore minimaliste -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts: Inter & Noto Sans JP -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background-color: #FFFFFF;
+            color: #0A0A0A;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes toastPop {
+            0% { opacity: 0; transform: translate(-50%, 14px) scale(0.96); }
+            15% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+            85% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -10px) scale(0.98); }
+        }
+        .toast-active {
+            animation: toastPop 2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+
+        /* Barres de filtre horizontales sans barre de scroll visible */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Modale / Sheet */
+        .sheet-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(10, 10, 10, 0.45);
+            backdrop-filter: blur(2px);
+            z-index: 60;
+            align-items: flex-end;
+            justify-content: center;
+        }
+        .sheet-backdrop.open { display: flex; }
+        @media (min-width: 640px) {
+            .sheet-backdrop { align-items: center; padding: 16px; }
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-neutral-50 text-neutral-950 selection:bg-neutral-950 selection:text-white">
+
+    <!-- Conteneur mobile-first centré -->
+    <div id="app" class="w-full max-w-md mx-auto min-h-screen bg-white flex flex-col sm:border-x sm:border-neutral-200 relative shadow-sm">
+
+        <!-- Toast notification -->
+        <div id="toast" class="fixed top-6 left-1/2 -translate-x-1/2 z-[90] pointer-events-none opacity-0 bg-neutral-950 text-white px-4 py-2 rounded-full text-xs font-medium tracking-wide shadow-lg whitespace-nowrap">
+            Notification
+        </div>
+
+        <!-- =========================================================
+             ÉCRAN 1 : INSCRIPTION / CRÉATION DE COMPTE
+             ========================================================= -->
+        <section id="screen-auth" class="flex-1 flex flex-col justify-between px-6 py-8 animate-fade-in">
+            <div>
+                <div class="flex items-center justify-between border-b border-neutral-950 pb-4 mb-8">
+                    <span class="text-[11px] uppercase tracking-[0.2em] text-neutral-500">フィット・ミー</span>
+                </div>
+
+                <div class="flex justify-center mb-5">
+                    <svg class="w-14 h-14" viewBox="0 0 80 80" fill="none" aria-hidden="true">
+                        <circle cx="40" cy="40" r="32" stroke="#0A0A0A" stroke-width="1.6" stroke-dasharray="180 20" stroke-linecap="round"/>
+                        <circle cx="40" cy="40" r="4" fill="#0A0A0A"/>
+                        <line x1="40" y1="8" x2="40" y2="20" stroke="#0A0A0A" stroke-width="1.2"/>
+                    </svg>
+                </div>
+
+                <h1 class="text-4xl font-bold tracking-tight text-center mb-2">FitMe'</h1>
+                <p class="text-center text-sm text-neutral-500 font-light mb-8">
+                    Votre espace fitness & course à pied, simple et pensé pour mobile.
+                </p>
+
+                <form id="auth-form" class="space-y-4">
+                    <div>
+                        <label for="auth-name" class="block text-[11px] uppercase tracking-[0.16em] text-neutral-500 mb-1.5">
+                            Prénom
+                        </label>
+                        <input id="auth-name" type="text" required maxlength="32" placeholder="Ex. Camille"
+                            class="w-full py-3.5 px-4 border border-neutral-300 rounded-xl bg-white text-sm focus:border-neutral-950 focus:outline-none transition-colors">
+                    </div>
+
+                    <div>
+                        <label for="auth-email" class="block text-[11px] uppercase tracking-[0.16em] text-neutral-500 mb-1.5">
+                            Adresse e-mail
+                        </label>
+                        <input id="auth-email" type="email" required maxlength="80" placeholder="vous@exemple.com"
+                            class="w-full py-3.5 px-4 border border-neutral-300 rounded-xl bg-white text-sm focus:border-neutral-950 focus:outline-none transition-colors">
+                    </div>
+
+                    <p id="auth-error" class="text-xs text-neutral-950 border-l-2 border-neutral-950 pl-3 py-1 hidden"></p>
+
+                    <button type="submit" id="btn-auth-submit"
+                        class="w-full py-4 mt-2 rounded-xl bg-neutral-950 text-white text-sm font-medium uppercase tracking-[0.14em] hover:bg-neutral-800 active:scale-[0.99] transition-all">
+                        Créer mon compte / Entrer
+                    </button>
+                </form>
+            </div>
+
+            <div class="pt-8 text-center">
+                <p id="db-status" class="text-[11px] text-neutral-400 tracking-wide">
+                    Base de données : connexion en cours…
+                </p>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             ÉCRAN 2 : PROFIL (GENRE & TRANCHE D'ÂGE)
+             ========================================================= -->
+        <section id="screen-profile" class="hidden flex-1 flex flex-col justify-between px-6 py-8 animate-fade-in">
+            <div>
+                <div class="flex items-center justify-between border-b border-neutral-950 pb-4 mb-6">
+                    <button type="button" onclick="logoutToAuth()" class="text-xs uppercase tracking-widest text-neutral-500 hover:text-neutral-950">
+                        ← Changer
+                    </button>
+                    <span class="text-[10px] uppercase tracking-[0.18em] text-neutral-500">Profil</span>
+                </div>
+
+                <p class="text-xs uppercase tracking-[0.18em] text-neutral-500 mb-1">Bienvenue</p>
+                <h2 id="profile-greeting" class="text-3xl font-bold tracking-tight mb-2">Prénom</h2>
+                <p class="text-sm text-neutral-500 font-light mb-8">
+                    Deux choix rapides pour personnaliser votre espace (enregistrés dans la base).
+                </p>
+
+                <!-- Choix du genre -->
+                <div class="mb-7">
+                    <label class="block text-[11px] uppercase tracking-[0.16em] text-neutral-500 mb-3">
+                        01 / Genre
+                    </label>
+                    <div class="grid grid-cols-3 gap-2.5">
+                        <button type="button" data-gender="Homme" class="gender-btn py-3.5 px-2 rounded-xl border border-neutral-300 text-xs font-medium hover:border-neutral-950 transition-colors">
+                            Homme
+                        </button>
+                        <button type="button" data-gender="Femme" class="gender-btn py-3.5 px-2 rounded-xl border border-neutral-300 text-xs font-medium hover:border-neutral-950 transition-colors">
+                            Femme
+                        </button>
+                        <button type="button" data-gender="Autre" class="gender-btn py-3.5 px-2 rounded-xl border border-neutral-300 text-xs font-medium hover:border-neutral-950 transition-colors">
+                            Autre
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Choix de la tranche d'âge -->
+                <div class="mb-6">
+                    <label class="block text-[11px] uppercase tracking-[0.16em] text-neutral-500 mb-3">
+                        02 / Tranche d'âge
+                    </label>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button type="button" data-age="18-24 ans" class="age-btn py-3 px-3 rounded-xl border border-neutral-300 text-xs font-medium hover:border-neutral-950 transition-colors">18-24 ans</button>
+                        <button type="button" data-age="25-34 ans" class="age-btn py-3 px-3 rounded-xl border border-neutral-300 text-xs font-medium hover:border-neutral-950 transition-colors">25-34 ans</button>
+                        <button type="button" data-age="35-44 ans" class="age-btn py-3 px-3 rounded-xl border border-neutral-300 text-xs font-medium hover:border-neutral-950 transition-colors">35-44 ans</button>
+                        <button type="button" data-age="45-54 ans" class="age-btn py-3 px-3 rounded-xl border border-neutral-300 text-xs font-medium hover:border-neutral-950 transition-colors">45-54 ans</button>
+                        <button type="button" data-age="55+ ans" class="age-btn col-span-2 py-3 px-3 rounded-xl border border-neutral-300 text-xs font-medium hover:border-neutral-950 transition-colors">55+ ans</button>
+                    </div>
+                </div>
+
+                <p id="profile-error" class="text-xs text-neutral-950 border-l-2 border-neutral-950 pl-3 py-1 hidden">
+                    Sélectionnez votre genre et votre tranche d'âge pour continuer.
+                </p>
+            </div>
+
+            <div class="pt-4">
+                <button type="button" onclick="saveProfileAndEnter()"
+                    class="w-full py-4 rounded-xl bg-neutral-950 text-white text-sm font-medium uppercase tracking-[0.14em] hover:bg-neutral-800 active:scale-[0.99] transition-all">
+                    Enregistrer & accéder à FitMe'
+                </button>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             ÉCRAN 3 : ESPACE PRINCIPAL (FITNESS / COURSE / ADMIN)
+             ========================================================= -->
+        <section id="screen-main" class="hidden flex-1 flex flex-col min-h-screen">
+            <!-- Header compact fixe -->
+            <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-neutral-200 px-5 py-3.5 flex items-center justify-between">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-lg tracking-tight">FitMe'</span>
+                        <span id="header-user-badge" class="text-[10px] uppercase tracking-[0.14em] px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600 truncate max-w-[120px]">Prénom</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="openProfileEdit()" class="text-[10px] uppercase tracking-wider px-2.5 py-1.5 rounded-full border border-neutral-200 text-neutral-600 hover:border-neutral-950">
+                        Profil
+                    </button>
+                </div>
+            </header>
+
+            <!-- ONGLET A : CATALOGUE DES 15 EXERCICES FITNESS -->
+            <div id="tab-fitness" class="flex-1 px-5 pt-4 pb-28">
+                <div class="flex items-end justify-between mb-4">
+                    <div>
+                        <p class="text-[10px] uppercase tracking-[0.18em] text-neutral-500">Catalogue · 15 exercices</p>
+                        <h2 class="text-xl font-bold tracking-tight">Composez votre parcours</h2>
+                    </div>
+                    <span id="selection-counter" class="text-xs font-semibold tabular-nums px-2.5 py-1 rounded-full border border-neutral-950">0 / 5</span>
+                </div>
+
+                <!-- Filtres par position -->
+                <div class="flex gap-2 overflow-x-auto no-scrollbar pb-2 mb-3">
+                    <button type="button" data-filter-pos="all" class="filter-pos-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium bg-neutral-950 text-white border border-neutral-950">Tous (15)</button>
+                    <button type="button" data-filter-pos="Debout" class="filter-pos-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium bg-white text-neutral-600 border border-neutral-200">Debout</button>
+                    <button type="button" data-filter-pos="Assis" class="filter-pos-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium bg-white text-neutral-600 border border-neutral-200">Assis</button>
+                    <button type="button" data-filter-pos="Allongé" class="filter-pos-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium bg-white text-neutral-600 border border-neutral-200">Allongé</button>
+                </div>
+
+                <!-- Liste des cartes exercices -->
+                <div id="exercises-list" class="space-y-3"></div>
+            </div>
+
+            <!-- ONGLET B : COURSE À PIED SOLO -->
+            <div id="tab-run" class="hidden flex-1 px-5 pt-4 pb-24">
+                <div class="mb-5">
+                    <p class="text-[10px] uppercase tracking-[0.18em] text-neutral-500">Course à pied solo</p>
+                    <h2 class="text-xl font-bold tracking-tight">Chronomètre & défis</h2>
+                </div>
+
+                <!-- Carte chronomètre course -->
+                <div class="border border-neutral-950 rounded-2xl p-6 text-center bg-white mb-5">
+                    <div class="text-[10px] uppercase tracking-[0.2em] text-neutral-400 mb-1" id="run-active-challenge-label">Course libre</div>
+                    <div id="run-timer-display" class="text-5xl font-light tracking-tight tabular-nums my-3">00:00</div>
+                    <div class="grid grid-cols-2 gap-3 text-xs border-t border-neutral-100 pt-3 mb-5">
+                        <div>
+                            <div class="text-[10px] uppercase tracking-wider text-neutral-400">Allure estimée</div>
+                            <div id="run-pace-display" class="font-semibold mt-0.5 tabular-nums">6:00 / km</div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] uppercase tracking-wider text-neutral-400">Distance est.</div>
+                            <div id="run-distance-display" class="font-semibold mt-0.5 tabular-nums">0.00 km</div>
+                        </div>
+                    </div>
+                    <div class="flex gap-2.5">
+                        <button type="button" id="btn-run-toggle" onclick="toggleRunTimer()"
+                            class="flex-1 py-3.5 rounded-xl bg-neutral-950 text-white text-xs font-medium uppercase tracking-[0.14em] hover:bg-neutral-800 transition-colors">
+                            Démarrer
+                        </button>
+                        <button type="button" onclick="resetRunTimer()"
+                            class="px-4 py-3.5 rounded-xl border border-neutral-300 text-xs font-medium uppercase tracking-wider hover:border-neutral-950 transition-colors">
+                            Reset
+                        </button>
+                    </div>
+                    <button type="button" id="btn-run-save" onclick="saveRunSession()"
+                        class="hidden w-full mt-2.5 py-2.5 rounded-xl border border-neutral-950 text-xs font-medium hover:bg-neutral-100 transition-colors">
+                        Enregistrer cette sortie
+                    </button>
+                </div>
+
+                <!-- Défis à relever -->
+                <div>
+                    <h3 class="text-[11px] uppercase tracking-[0.16em] text-neutral-500 mb-3">Défis à relever</h3>
+                    <div id="run-challenges-list" class="space-y-2.5"></div>
+                </div>
+            </div>
+
+            <!-- Barre flottante de lancement du parcours (visible dès >= 1 exercice choisi) -->
+            <div id="floating-launch-bar" class="hidden fixed bottom-16 left-1/2 -translate-x-1/2 w-full max-w-md px-5 z-30">
+                <button type="button" onclick="startSelectedWorkout()"
+                    class="w-full py-3.5 px-5 rounded-2xl bg-neutral-950 text-white shadow-xl flex items-center justify-between active:scale-[0.99] transition-transform">
+                    <span class="text-xs font-medium uppercase tracking-[0.12em]">Lancer mon parcours (<span id="launch-count">0</span>/5)</span>
+                    <span id="launch-total-time" class="text-xs font-semibold tabular-nums bg-white/15 px-2.5 py-1 rounded-full">0:00</span>
+                </button>
+            </div>
+
+            <!-- Navigation basse mobile (2 onglets simples) -->
+            <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white border-t border-neutral-200 grid grid-cols-2 z-40">
+                <button type="button" id="nav-btn-fitness" onclick="switchMainTab('fitness')"
+                    class="py-3.5 flex flex-col items-center gap-1 text-neutral-950 border-t-2 border-neutral-950 -mt-px">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                        <path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>
+                    </svg>
+                    <span class="text-[10px] font-medium uppercase tracking-wider">Fitness</span>
+                </button>
+                <button type="button" id="nav-btn-run" onclick="switchMainTab('run')"
+                    class="py-3.5 flex flex-col items-center gap-1 text-neutral-400 border-t-2 border-transparent -mt-px">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="13" cy="5" r="2"/>
+                        <path d="M7 20l3-5 3 2 2 5M10 15l2-5 4 2 2-2M7 11l3-1"/>
+                    </svg>
+                    <span class="text-[10px] font-medium uppercase tracking-wider">Course</span>
+                </button>
+            </nav>
+        </section>
+
+        <!-- =========================================================
+             ÉCRAN 4 : SÉANCE ACTIVE (CHRONOMÈTRE GÉNÉRAL)
+             ========================================================= -->
+        <section id="screen-workout" class="hidden flex-1 flex flex-col justify-between px-5 py-5 animate-fade-in min-h-screen">
+            <div>
+                <!-- En-tête avec chronomètre général -->
+                <div class="flex items-center justify-between border-b border-neutral-950 pb-3.5 mb-4">
+                    <button type="button" onclick="confirmExitWorkout()" class="text-xs uppercase tracking-wider text-neutral-500 hover:text-neutral-950">
+                        ← Quitter
+                    </button>
+                    <div class="text-right">
+                        <div class="text-[9px] uppercase tracking-[0.18em] text-neutral-400">Chrono général</div>
+                        <div id="workout-global-timer" class="text-2xl font-semibold tabular-nums leading-none mt-0.5">00:00</div>
+                    </div>
+                </div>
+
+                <!-- Barre de progression du parcours -->
+                <div class="flex items-center justify-between text-[11px] text-neutral-500 mb-1.5">
+                    <span id="workout-step-label">Exercice 1 / 5</span>
+                    <span id="workout-current-duration" class="tabular-nums font-medium text-neutral-900">1:00</span>
+                </div>
+                <div class="w-full h-1.5 bg-neutral-100 rounded-full overflow-hidden mb-5">
+                    <div id="workout-progress-bar" class="h-full bg-neutral-950 transition-all duration-300" style="width: 20%;"></div>
+                </div>
+
+                <!-- Visuel exercice actif -->
+                <div class="w-full h-44 rounded-2xl border border-neutral-200 bg-neutral-50 flex items-center justify-center p-4 mb-4 relative">
+                    <span id="workout-pos-badge" class="absolute top-3 left-3 text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-white border border-neutral-200">Debout</span>
+                    <span id="workout-diff-badge" class="absolute top-3 right-3 text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-neutral-950 text-white">Facile</span>
+                    <div id="workout-svg" class="w-full h-full flex items-center justify-center"></div>
+                </div>
+
+                <h2 id="workout-title" class="text-2xl font-bold tracking-tight mb-1">Titre</h2>
+                <p id="workout-equipment" class="text-xs text-neutral-500 mb-4">Sans matériel</p>
+
+                <ul id="workout-steps" class="space-y-2 text-sm text-neutral-700 font-light mb-5"></ul>
+
+                <!-- Contrôle pause du chrono général -->
+                <div class="flex gap-2.5 mb-4">
+                    <button type="button" id="btn-workout-pause" onclick="toggleWorkoutTimer()"
+                        class="flex-1 py-2.5 rounded-xl border border-neutral-300 text-xs font-medium uppercase tracking-wider hover:border-neutral-950">
+                        Pause chrono
+                    </button>
+                    <button type="button" onclick="openWorkoutExerciseDetail()"
+                        class="px-4 py-2.5 rounded-xl border border-neutral-300 text-xs font-medium uppercase tracking-wider hover:border-neutral-950">
+                        Détails
+                    </button>
+                </div>
+            </div>
+
+            <div class="pt-3 border-t border-neutral-200">
+                <button type="button" id="btn-workout-next" onclick="nextWorkoutExercise()"
+                    class="w-full py-4 rounded-xl bg-neutral-950 text-white text-sm font-medium uppercase tracking-[0.14em] hover:bg-neutral-800 active:scale-[0.99] transition-all">
+                    Exercice suivant
+                </button>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             ÉCRAN 5 : FIN DE SÉANCE
+             ========================================================= -->
+        <section id="screen-workout-done" class="hidden flex-1 flex flex-col justify-between px-6 py-10 animate-fade-in min-h-screen">
+            <div>
+                <div class="border-b border-neutral-950 pb-4 mb-10 flex justify-between items-center">
+                    <span class="text-[11px] uppercase tracking-[0.2em] text-neutral-500">Séance terminée</span>
+                    <span class="text-[11px] uppercase tracking-[0.2em] text-neutral-500">完了</span>
+                </div>
+
+                <h2 id="done-title" class="text-3xl font-bold tracking-tight mb-2">Bravo !</h2>
+                <p class="text-sm text-neutral-500 font-light mb-8">
+                    Votre parcours personnalisé a été complété et enregistré dans les statistiques.
+                </p>
+
+                <div class="grid grid-cols-2 border border-neutral-950 rounded-2xl overflow-hidden mb-8">
+                    <div class="p-5 border-r border-neutral-950">
+                        <div class="text-[10px] uppercase tracking-wider text-neutral-400 mb-1">Temps total</div>
+                        <div id="done-total-time" class="text-3xl font-bold tabular-nums">00:00</div>
+                    </div>
+                    <div class="p-5">
+                        <div class="text-[10px] uppercase tracking-wider text-neutral-400 mb-1">Exercices</div>
+                        <div id="done-count" class="text-3xl font-bold tabular-nums">5</div>
+                    </div>
+                </div>
+            </div>
+
+            <button type="button" onclick="returnToMainAfterWorkout()"
+                class="w-full py-4 rounded-xl bg-neutral-950 text-white text-sm font-medium uppercase tracking-[0.14em] hover:bg-neutral-800 transition-all">
+                Retour à mon espace
+            </button>
+        </section>
+
+    </div>
+
+    <!-- =========================================================
+         MODALE : DÉTAIL COMPLET D'UN EXERCICE (ÉTAPES & GESTES)
+         ========================================================= -->
+    <div id="modal-detail" class="sheet-backdrop" onclick="if(event.target === this) closeDetailModal()">
+        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-neutral-200">
+            <div class="px-5 py-4 border-b border-neutral-200 flex items-center justify-between shrink-0">
+                <div class="min-w-0 pr-3">
+                    <p id="detail-meta" class="text-[10px] uppercase tracking-[0.16em] text-neutral-500">Position • Difficulté</p>
+                    <h3 id="detail-title" class="text-lg font-bold tracking-tight truncate">Nom de l'exercice</h3>
+                </div>
+                <button type="button" onclick="closeDetailModal()" class="w-8 h-8 rounded-full border border-neutral-200 flex items-center justify-center text-sm hover:border-neutral-950 shrink-0">
+                    ✕
+                </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-5 flex-1">
+                <!-- Étapes illustrées visuellement -->
+                <div id="detail-visual-steps" class="grid grid-cols-3 gap-2"></div>
+
+                <!-- Infos rapides -->
+                <div class="grid grid-cols-3 gap-2 text-center text-xs">
+                    <div class="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200">
+                        <div class="text-[9px] uppercase tracking-wider text-neutral-400">Durée</div>
+                        <div id="detail-duration" class="font-semibold mt-0.5 tabular-nums">1:00</div>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200">
+                        <div class="text-[9px] uppercase tracking-wider text-neutral-400">Niveau</div>
+                        <div id="detail-difficulty" class="font-semibold mt-0.5">Facile</div>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200">
+                        <div class="text-[9px] uppercase tracking-wider text-neutral-400">Matériel</div>
+                        <div id="detail-equipment" class="font-semibold mt-0.5 truncate">Aucun</div>
+                    </div>
+                </div>
+
+                <!-- Description complète -->
+                <div>
+                    <h4 class="text-[11px] uppercase tracking-[0.16em] text-neutral-500 mb-2">Description détaillée des gestes</h4>
+                    <div id="detail-steps-list" class="space-y-3 text-sm text-neutral-700 leading-relaxed"></div>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-neutral-200 shrink-0 bg-white">
+                <button type="button" id="btn-detail-toggle-select" onclick="toggleSelectFromDetail()"
+                    class="w-full py-3.5 rounded-xl bg-neutral-950 text-white text-xs font-medium uppercase tracking-[0.14em] hover:bg-neutral-800 transition-all">
+                    Ajouter au parcours
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODALE : STATISTIQUES CRÉATEUR (BASIQUE)
+         ========================================================= -->
+    <div id="modal-admin" class="sheet-backdrop" onclick="if(event.target === this) closeAdminModal()">
+        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl border border-neutral-200">
+            <div class="px-5 py-4 border-b border-neutral-200 flex items-center justify-between shrink-0">
+                <div>
+                    <p class="text-[10px] uppercase tracking-[0.16em] text-neutral-400">Espace créateur</p>
+                    <h3 class="text-lg font-bold tracking-tight">Statistiques FitMe'</h3>
+                </div>
+                <button type="button" onclick="closeAdminModal()" class="w-8 h-8 rounded-full border border-neutral-200 flex items-center justify-center text-sm hover:border-neutral-950">
+                    ✕
+                </button>
+            </div>
+
+            <div id="admin-stats-body" class="p-5 overflow-y-auto space-y-5 text-sm">
+                <p class="text-xs text-neutral-500">Chargement des statistiques…</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         LOGIQUE + CONNEXION BASE DE DONNÉES (TEMPS RÉEL)
+         ========================================================= -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, getDocs, addDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'fitme-mobile-app';
+        // Configuration de votre projet Google Firebase
+        const MANUAL_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyCGL1vHv9YSInaGmnY3fSYQi7WlGTdlvfA",
+            authDomain: "fit-me-2d6e0.firebaseapp.com",
+            projectId: "fit-me-2d6e0",
+            storageBucket: "fit-me-2d6e0.firebasestorage.app",
+            messagingSenderId: "458455017163",
+            appId: "1:458455017163:web:847369a2741a7357f49d4e",
+            measurementId: "G-J3T77X3595"
+        };
+
+        let db = null;
+        let auth = null;
+        let currentUserAuth = null;
+
+        async function initDatabase() {
+            const statusEl = document.getElementById('db-status');
+            try {
+                let firebaseConfig = null;
+                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    firebaseConfig = JSON.parse(__firebase_config);
+                } else if (MANUAL_FIREBASE_CONFIG.apiKey && MANUAL_FIREBASE_CONFIG.projectId) {
+                    firebaseConfig = MANUAL_FIREBASE_CONFIG;
+                } else {
+                    statusEl.textContent = 'Mode hors-ligne (collez votre firebaseConfig)';
+                    return;
+                }
+
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUserAuth = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    currentUserAuth = cred.user;
+                }
+                statusEl.textContent = 'Base de données connectée';
+            } catch (err) {
+                console.error('Init DB error:', err);
+                statusEl.textContent = 'Base de données prête en mode secours';
+            }
+        }
+
+        function getUsersCollectionRef() {
+            return collection(db, 'artifacts', appId, 'public', 'data', 'fitme_users');
+        }
+        function getEventsCollectionRef() {
+            return collection(db, 'artifacts', appId, 'public', 'data', 'fitme_exercise_picks');
+        }
+
+        window.dbSaveUser = async function(profile) {
+            if (!db || !currentUserAuth) return;
+            try {
+                const safeId = profile.email.toLowerCase().replace(/[^a-z0-9]/g, '_');
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'fitme_users', safeId), {
+                    name: profile.name,
+                    email: profile.email.toLowerCase(),
+                    gender: profile.gender || '',
+                    ageRange: profile.ageRange || '',
+                    updatedAt: Date.now()
+                }, { merge: true });
+            } catch (e) {
+                console.error('Save user error:', e);
+            }
+        };
+
+        window.dbRecordExercisePicks = async function(exerciseIds) {
+            if (!db || !currentUserAuth) return;
+            try {
+                for (const id of exerciseIds) {
+                    await addDoc(getEventsCollectionRef(), {
+                        exerciseId: id,
+                        createdAt: Date.now()
+                    });
+                }
+            } catch (e) {
+                console.error('Record picks error:', e);
+            }
+        };
+
+        initDatabase();
+    </script>
+
+    <script>
+        /* =========================================================
+           GÉNÉRATEUR DE SCHÉMAS SVG SIMPLES POUR LES 15 EXERCICES
+           ========================================================= */
+        function svgPose(type, step = 1) {
+            const stroke = '#0A0A0A';
+            const accent = '#737373';
+            const poses = {
+                // Debout
+                arms_circle: `
+                    <circle cx="50" cy="22" r="7"/>
+                    <line x1="50" y1="29" x2="50" y2="62"/>
+                    <path d="M50 37 L${step === 1 ? '26 42' : step === 2 ? '32 16' : '74 42'} M50 37 L${step === 1 ? '74 42' : step === 2 ? '68 16' : '26 24'}"/>
+                    <path d="M50 62 L38 92 M50 62 L62 92"/>
+                    <circle cx="50" cy="37" r="20" stroke="${accent}" stroke-width="0.9" stroke-dasharray="3 3"/>
+                `,
+                squat: `
+                    <circle cx="50" cy="${step === 2 ? 32 : 20}" r="7"/>
+                    <path d="M50 ${step === 2 ? 39 : 27} L50 ${step === 2 ? 66 : 58}"/>
+                    <path d="M50 ${step === 2 ? 46 : 36} L${step === 2 ? '26 46' : '32 48'} M50 ${step === 2 ? 46 : 36} L${step === 2 ? '74 46' : '68 48'}"/>
+                    <path d="M50 ${step === 2 ? 66 : 58} L${step === 2 ? '32 72 L36 92' : '40 92'} M50 ${step === 2 ? 66 : 58} L${step === 2 ? '68 72 L64 92' : '60 92'}"/>
+                `,
+                lunge: `
+                    <circle cx="48" cy="${step === 2 ? 28 : 20}" r="7"/>
+                    <line x1="48" y1="${step === 2 ? 35 : 27}" x2="48" y2="${step === 2 ? 62 : 56}"/>
+                    <path d="M48 ${step === 2 ? 43 : 35} L28 38 M48 ${step === 2 ? 43 : 35} L68 38"/>
+                    <path d="M48 ${step === 2 ? 62 : 56} L28 ${step === 2 ? 72 : 90} L${step === 2 ? '26 92' : '28 90'} M48 ${step === 2 ? 62 : 56} L70 ${step === 2 ? 74 : 90} L76 92"/>
+                `,
+                jump: `
+                    <circle cx="50" cy="${step === 2 ? 16 : 28}" r="7"/>
+                    <line x1="50" y1="${step === 2 ? 23 : 35}" x2="50" y2="${step === 2 ? 50 : 62}"/>
+                    <path d="M50 ${step === 2 ? 30 : 42} L${step === 2 ? '32 10' : '34 54'} M50 ${step === 2 ? 30 : 42} L${step === 2 ? '68 10' : '66 54'}"/>
+                    <path d="M50 ${step === 2 ? 50 : 62} L${step === 2 ? '40 72' : '38 78 L42 92'} M50 ${step === 2 ? 50 : 62} L${step === 2 ? '60 72' : '62 78 L58 92'}"/>
+                    <line x1="20" y1="92" x2="80" y2="92" stroke="${accent}" stroke-width="1"/>
+                `,
+                calf_raise: `
+                    <circle cx="50" cy="${step === 2 ? 16 : 22}" r="7"/>
+                    <line x1="50" y1="${step === 2 ? 23 : 29}" x2="50" y2="${step === 2 ? 56 : 62}"/>
+                    <path d="M50 ${step === 2 ? 32 : 38} L32 48 M50 ${step === 2 ? 32 : 38} L68 48"/>
+                    <path d="M50 ${step === 2 ? 56 : 62} L42 86 L${step === 2 ? '42 92' : '36 92'} M50 ${step === 2 ? 56 : 62} L58 86 L${step === 2 ? '58 92' : '64 92'}"/>
+                    <line x1="20" y1="92" x2="80" y2="92" stroke="${accent}" stroke-width="1"/>
+                `,
+                bottle_press: `
+                    <circle cx="50" cy="22" r="7"/>
+                    <line x1="50" y1="29" x2="50" y2="62"/>
+                    <path d="M50 38 L30 ${step === 2 ? 18 : 34} M50 38 L70 ${step === 2 ? 18 : 34}"/>
+                    <rect x="25" y="${step === 2 ? 12 : 28}" width="7" height="10" rx="2" fill="${accent}"/>
+                    <rect x="68" y="${step === 2 ? 12 : 28}" width="7" height="10" rx="2" fill="${accent}"/>
+                    <path d="M50 62 L38 92 M50 62 L62 92"/>
+                `,
+                // Assis (avec chaise)
+                chair_squat: `
+                    <path d="M26 52 L26 92 M26 68 L44 68 L44 92" stroke="${accent}" stroke-width="1.4"/>
+                    <circle cx="52" cy="${step === 2 ? 22 : 36}" r="7"/>
+                    <line x1="52" y1="${step === 2 ? 29 : 43}" x2="${step === 2 ? 52 : 42}" y2="${step === 2 ? 60 : 66}"/>
+                    <path d="M${step === 2 ? 52 : 42} ${step === 2 ? 60 : 66} L${step === 2 ? 44 : 62} ${step === 2 ? 92 : 66} L${step === 2 ? 44 : 64} 92"/>
+                    <path d="M50 ${step === 2 ? 36 : 48} L74 ${step === 2 ? 36 : 46}"/>
+                `,
+                seated_twist: `
+                    <path d="M28 52 L28 92 M28 68 L52 68 L52 92" stroke="${accent}" stroke-width="1.4"/>
+                    <circle cx="42" cy="30" r="7"/>
+                    <line x1="42" y1="37" x2="42" y2="66"/>
+                    <path d="M42 66 L66 66 L68 92"/>
+                    <path d="M42 44 L${step === 2 ? '24 40' : '64 44'} M42 44 L${step === 2 ? '60 48' : '26 44'}"/>
+                `,
+                seated_leg_lift: `
+                    <path d="M22 52 L22 92 M22 68 L46 68 L46 92" stroke="${accent}" stroke-width="1.4"/>
+                    <circle cx="36" cy="30" r="7"/>
+                    <line x1="36" y1="37" x2="36" y2="66"/>
+                    <path d="M36 66 L${step === 2 ? '76 58' : '58 66 L60 92'}"/>
+                    <path d="M36 66 L54 66 L56 92" stroke="${accent}" stroke-width="1.2"/>
+                `,
+                seated_dip: `
+                    <path d="M18 62 L38 62 L38 92" stroke="${accent}" stroke-width="1.4"/>
+                    <circle cx="52" cy="${step === 2 ? 42 : 34}" r="7"/>
+                    <path d="M50 ${step === 2 ? 49 : 41} L44 ${step === 2 ? 72 : 64}"/>
+                    <path d="M48 ${step === 2 ? 54 : 46} L34 62"/>
+                    <path d="M44 ${step === 2 ? 72 : 64} L68 68 L72 92"/>
+                `,
+                // Allongé
+                glute_bridge: `
+                    <line x1="12" y1="84" x2="88" y2="84" stroke="${accent}" stroke-width="1"/>
+                    <circle cx="22" cy="76" r="6"/>
+                    <path d="M28 78 L${step === 2 ? '56 54' : '56 78'} L72 60 L82 84"/>
+                    <path d="M36 78 L52 84"/>
+                `,
+                plank: `
+                    <line x1="12" y1="84" x2="88" y2="84" stroke="${accent}" stroke-width="1"/>
+                    <circle cx="24" cy="54" r="6"/>
+                    <path d="M29 58 L78 ${step === 2 ? 66 : 74}"/>
+                    <path d="M32 60 L26 84"/>
+                    <path d="M78 ${step === 2 ? 66 : 74} L80 84"/>
+                `,
+                crunch: `
+                    <line x1="12" y1="84" x2="88" y2="84" stroke="${accent}" stroke-width="1"/>
+                    <circle cx="${step === 2 ? 32 : 24}" cy="${step === 2 ? 58 : 76}" r="6"/>
+                    <path d="M${step === 2 ? 37 : 30} ${step === 2 ? 64 : 78} L56 78 L72 58 L82 84"/>
+                    <path d="M${step === 2 ? 38 : 30} ${step === 2 ? 64 : 74} L26 ${step === 2 ? 52 : 68}"/>
+                `,
+                dead_bug: `
+                    <line x1="12" y1="84" x2="88" y2="84" stroke="${accent}" stroke-width="1"/>
+                    <circle cx="22" cy="76" r="6"/>
+                    <path d="M28 78 L62 78"/>
+                    <path d="M38 78 L${step === 2 ? '20 56' : '38 48'}"/>
+                    <path d="M62 78 L${step === 2 ? '84 62' : '62 56 L78 56'}"/>
+                `,
+                cobra_stretch: `
+                    <line x1="12" y1="84" x2="88" y2="84" stroke="${accent}" stroke-width="1"/>
+                    <circle cx="${step === 2 ? 70 : 66}" cy="${step === 2 ? 44 : 62}" r="6"/>
+                    <path d="M20 82 L54 82 Q64 ${step === 2 ? 68 : 78} ${step === 2 ? 68 : 64} ${step === 2 ? 50 : 68}"/>
+                    <path d="M${step === 2 ? 64 : 58} ${step === 2 ? 60 : 72} L66 84"/>
+                `
+            };
+            return `<svg viewBox="0 0 100 100" class="w-full h-full" fill="none" stroke="${stroke}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${poses[type] || poses.squat}</svg>`;
+        }
+
+        /* =========================================================
+           CATALOGUE DE 15 EXERCICES FITNESS (3 POSITIONS)
+           ========================================================= */
+        const EXERCISES = [
+            // DEBOUT (6)
+            { id: "ex1", name: "Cercles amples des bras", position: "Debout", difficulty: "Facile", duration: 60, equipment: "Sans matériel", pose: "arms_circle",
+              summary: "Réveil des épaules, du dos et de la cage thoracique.",
+              steps: [
+                  "Tenez-vous debout, pieds écartés à la largeur des hanches, genoux légèrement déverrouillés et dos droit.",
+                  "Inspirez profondément et dessinez de grands cercles lents avec les deux bras tendus vers l'avant puis vers le haut.",
+                  "Ouvrez grand la poitrine en redescendant les bras vers l'arrière sans cambrer le bas du dos. Changez de sens à mi-parcours."
+              ] },
+            { id: "ex2", name: "Squats au poids du corps", position: "Debout", difficulty: "Moyen", duration: 60, equipment: "Sans matériel", pose: "squat",
+              summary: "Renforcement des cuisses, fessiers et sangle abdominale.",
+              steps: [
+                  "Placez vos pieds légèrement plus larges que le bassin, pointes de pieds très légèrement tournées vers l'extérieur.",
+                  "Descendez les hanches vers l'arrière et vers le bas comme pour vous asseoir, tout en gardant le buste fier et les talons au sol.",
+                  "Poussez fort sur vos talons pour remonter en contractant les fessiers en fin de mouvement. Expirez en montant."
+              ] },
+            { id: "ex3", name: "Fentes alternées", position: "Debout", difficulty: "Difficile", duration: 75, equipment: "Sans matériel", pose: "lunge",
+              summary: "Travail d'équilibre, des quadriceps et des fessiers.",
+              steps: [
+                  "Partez debout, mains sur les hanches ou devant vous pour garder un équilibre stable.",
+                  "Faites un grand pas en avant et fléchissez les deux genoux à 90 degrés sans laisser le genou avant dépasser la pointe du pied.",
+                  "Repoussez le sol avec la jambe avant pour revenir debout, puis alternez avec l'autre jambe à un rythme régulier."
+              ] },
+            { id: "ex4", name: "Sauts verticaux dynamiques", position: "Debout", difficulty: "Intense", duration: 45, equipment: "Sans matériel", pose: "jump",
+              summary: "Explosivité et cardio intense pour élever le rythme.",
+              steps: [
+                  "Fléchissez les genoux en amenant les bras vers l'arrière pour prendre votre élan.",
+                  "Propulsez-vous vers le haut le plus haut possible en tirant les deux bras tendus vers le plafond.",
+                  "Amortissez l'atterrissage en souplesse sur l'avant-pied puis déroulez vers le talon avant d'enchaîner."
+              ] },
+            { id: "ex5", name: "Élévations mollets", position: "Debout", difficulty: "Facile", duration: 60, equipment: "Sans matériel", pose: "calf_raise",
+              summary: "Tonification des mollets et stabilité des chevilles.",
+              steps: [
+                  "Tenez-vous droit, pieds parallèles. Vous pouvez poser un doigt sur un mur si besoin d'équilibre.",
+                  "Montez lentement sur la pointe des pieds en gardant les chevilles alignées et le ventre gainé.",
+                  "Maintenez la contraction 1 seconde en haut, puis redescendez doucement jusqu'à frôler le sol sans vous relâcher."
+              ] },
+            { id: "ex6", name: "Développé épaules (bouteilles)", position: "Debout", difficulty: "Moyen", duration: 60, equipment: "2 bouteilles d'eau", pose: "bottle_press",
+              summary: "Renforcement des épaules et des bras avec matériel maison.",
+              steps: [
+                  "Prenez une bouteille d'eau pleine dans chaque main et placez-les au niveau de vos oreilles, coudes pliés.",
+                  "Expirez et poussez les bouteilles verticalement vers le plafond sans bloquer violemment les coudes.",
+                  "Redescendez sous contrôle jusqu'à la hauteur des oreilles en gardant les abdominaux engagés."
+              ] },
+
+            // ASSIS (4)
+            { id: "ex7", name: "Assis-debout sur chaise", position: "Assis", difficulty: "Facile", duration: 60, equipment: "1 chaise stable", pose: "chair_squat",
+              summary: "Renforcement sécurisé des jambes idéal pour reprendre.",
+              steps: [
+                  "Asseyez-vous au bord d'une chaise stable, pieds bien à plat au sol, dos droit et bras tendus devant vous.",
+                  "Inclinez légèrement le buste vers l'avant, poussez dans vos talons et levez-vous complètement.",
+                  "Redescendez lentement pour effleurer l'assise avec les fessiers, puis remontez aussitôt."
+              ] },
+            { id: "ex8", name: "Rotation douce du buste", position: "Assis", difficulty: "Facile", duration: 60, equipment: "1 chaise", pose: "seated_twist",
+              summary: "Mobilité de la colonne vertébrale et relâchement du dos.",
+              steps: [
+                  "Asseyez-vous droit, épaules basses, pieds ancrés dans le sol.",
+                  "Inspirez en vous grandissant, puis expirez en tournant doucement les épaules vers la droite.",
+                  "Revenez au centre sur l'inspiration, puis effectuez la même rotation fluide vers la gauche."
+              ] },
+            { id: "ex9", name: "Extension de jambes assis", position: "Assis", difficulty: "Moyen", duration: 60, equipment: "1 chaise", pose: "seated_leg_lift",
+              summary: "Travail ciblé des quadriceps et du bas du ventre.",
+              steps: [
+                  "Asseyez-vous bien droit, mains agrippées sur les côtés de la chaise pour stabiliser le bassin.",
+                  "Tendez une jambe à l'horizontale devant vous en contractant fortement la cuisse, pointe de pied vers vous.",
+                  "Tenez 2 secondes en haut, redescendez sans poser le talon complètement, puis changez de jambe."
+              ] },
+            { id: "ex10", name: "Dips triceps sur chaise", position: "Assis", difficulty: "Difficile", duration: 50, equipment: "1 chaise stable", pose: "seated_dip",
+              summary: "Renforcement de l'arrière des bras et des épaules.",
+              steps: [
+                  "Placez vos mains sur le rebord d'une chaise calée contre un mur, doigts tournés vers l'avant, et avancez le bassin hors de l'assise.",
+                  "Fléchissez les coudes vers l'arrière pour descendre les hanches à la verticale le long de la chaise.",
+                  "Repoussez fort sur les paumes pour revenir bras tendus en gardant les épaules éloignées des oreilles."
+              ] },
+
+            // ALLONGÉ (5)
+            { id: "ex11", name: "Pont fessier au sol", position: "Allongé", difficulty: "Facile", duration: 60, equipment: "Tapis ou serviette", pose: "glute_bridge",
+              summary: "Activation des fessiers, ischios et soulagement lombaire.",
+              steps: [
+                  "Allongez-vous sur le dos, genoux fléchis, pieds à plat proches des fessiers et bras le long du corps.",
+                  "Poussez dans les talons et décollez le bassin vers le plafond jusqu'à aligner épaules, hanches et genoux.",
+                  "Serrez les fessiers 2 secondes en haut puis reposez la colonne vertèbre par vertèbre."
+              ] },
+            { id: "ex12", name: "Gainage planche", position: "Allongé", difficulty: "Difficile", duration: 45, equipment: "Tapis ou serviette", pose: "plank",
+              summary: "Renforcement profond de toute la sangle abdominale.",
+              steps: [
+                  "Placez-vous face au sol en appui sur vos avant-bras (coudes sous les épaules) et sur la pointe des pieds.",
+                  "Formez une ligne droite parfaite de la tête aux talons en serrant les abdominaux et les fessiers.",
+                  "Respirez calmement sans retenir votre souffle et sans laisser les hanches s'affaisser vers le sol."
+              ] },
+            { id: "ex13", name: "Crunch abdominaux", position: "Allongé", difficulty: "Moyen", duration: 60, equipment: "Tapis ou serviette", pose: "crunch",
+              summary: "Travail contrôlé du grand droit des abdominaux.",
+              steps: [
+                  "Allongé sur le dos, genoux pliés, placez le bout des doigts près des tempes sans tirer sur la nuque.",
+                  "Expirez en enroulant le haut du buste pour décoller les omoplates du sol, regard tourné vers le plafond.",
+                  "Redescendez doucement en gardant le bas du dos collé au tapis."
+              ] },
+            { id: "ex14", name: "Dead bug (gainage croisé)", position: "Allongé", difficulty: "Intense", duration: 60, equipment: "Tapis ou serviette", pose: "dead_bug",
+              summary: "Coordination et stabilité profonde du tronc sans impact.",
+              steps: [
+                  "Sur le dos, levez les bras tendus vers le plafond et pliez les hanches et les genoux à 90 degrés.",
+                  "Expirez en descendant lentement le bras droit vers l'arrière et la jambe gauche tendue vers le sol.",
+                  "Le bas du dos doit rester parfaitement plaqué au sol. Revenez au centre et inversez."
+              ] },
+            { id: "ex15", name: "Étirement cobra doux", position: "Allongé", difficulty: "Facile", duration: 45, equipment: "Tapis ou serviette", pose: "cobra_stretch",
+              summary: "Ouverture de la poitrine et récupération lombaire.",
+              steps: [
+                  "Allongez-vous sur le ventre, mains posées à plat sous les épaules et jambes détendues.",
+                  "Sur une inspiration, poussez légèrement sur vos mains pour relever la poitrine tout en gardant le bassin au sol.",
+                  "Relâchez les épaules loin des oreilles et respirez profondément pour étirer l'avant du corps."
+              ] }
+        ];
+
+        const RUN_CHALLENGES = [
+            { id: "c1", title: "Mise en jambes · 10 min", targetSec: 600, desc: "Maintenez une allure régulière sans vous arrêter." },
+            { id: "c2", title: "Défi endurance · 20 min", targetSec: 1200, desc: "Trouvez votre rythme respiratoire et tenez la distance." },
+            { id: "c3", title: "Fractionné facile · 5x1 min", targetSec: 300, desc: "Alternez 1 min rapide et 1 min de marche active." },
+            { id: "c4", title: "Sortie longue · 30 min", targetSec: 1800, desc: "Construisez votre fond cardio en douceur." }
+        ];
+
+        /* =========================================================
+           ÉTAT GLOBAL DE L'APPLICATION
+           ========================================================= */
+        const state = {
+            user: { name: '', email: '', gender: '', ageRange: '' },
+            posFilter: 'all',
+            selectedIds: [], // max 5
+            detailExerciseId: null,
+            // Séance workout
+            workoutIndex: 0,
+            workoutElapsedSec: 0,
+            workoutPaused: false,
+            workoutInterval: null,
+            // Course solo
+            runElapsedSec: 0,
+            runRunning: false,
+            runInterval: null,
+            runChallenge: 'Course libre',
+            // Secours local si hors-ligne
+            localUsers: [],
+            localPicks: {}
+        };
+
+        function loadLocalBackup() {
+            try {
+                const u = localStorage.getItem('fitme_v2_user');
+                if (u) state.user = JSON.parse(u);
+                const lu = localStorage.getItem('fitme_v2_users_list');
+                if (lu) state.localUsers = JSON.parse(lu);
+                const lp = localStorage.getItem('fitme_v2_picks');
+                if (lp) state.localPicks = JSON.parse(lp);
+            } catch (e) {}
+        }
+        function saveLocalBackup() {
+            try {
+                localStorage.setItem('fitme_v2_user', JSON.stringify(state.user));
+                const idx = state.localUsers.findIndex(x => x.email === state.user.email);
+                if (idx >= 0) state.localUsers[idx] = { ...state.user };
+                else if (state.user.email) state.localUsers.push({ ...state.user });
+                localStorage.setItem('fitme_v2_users_list', JSON.stringify(state.localUsers));
+                localStorage.setItem('fitme_v2_picks', JSON.stringify(state.localPicks));
+            } catch (e) {}
+        }
+
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.remove('toast-active');
+            void el.offsetWidth;
+            el.classList.add('toast-active');
+        }
+
+        function fmtTime(sec) {
+            const m = Math.floor(sec / 60);
+            const s = sec % 60;
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        function showScreen(id) {
+            ['screen-auth', 'screen-profile', 'screen-main', 'screen-workout', 'screen-workout-done'].forEach(sid => {
+                document.getElementById(sid).classList.toggle('hidden', sid !== id);
+            });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function playChime() {
+            try {
+                if (typeof Tone !== 'undefined') {
+                    const synth = new Tone.Synth({ oscillator: { type: 'sine' } }).toDestination();
+                    synth.triggerAttackRelease('C5', '0.35');
+                }
+            } catch (e) {}
+        }
+
+        /* =========================================================
+           AUTH & PROFIL
+           ========================================================= */
+        document.getElementById('auth-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('auth-name').value.trim();
+            const email = document.getElementById('auth-email').value.trim().toLowerCase();
+            const errEl = document.getElementById('auth-error');
+
+            if (!name || !email || !email.includes('@')) {
+                errEl.textContent = 'Merci de renseigner un prénom et une adresse e-mail valide.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            errEl.classList.add('hidden');
+            state.user.name = name;
+            state.user.email = email;
+            saveLocalBackup();
+            if (window.dbSaveUser) await window.dbSaveUser(state.user);
+
+            document.getElementById('profile-greeting').textContent = name;
+            highlightProfileButtons();
+            showScreen('screen-profile');
+        });
+
+        function logoutToAuth() {
+            showScreen('screen-auth');
+        }
+
+        function openProfileEdit() {
+            document.getElementById('profile-greeting').textContent = state.user.name;
+            highlightProfileButtons();
+            showScreen('screen-profile');
+        }
+
+        function highlightProfileButtons() {
+            document.querySelectorAll('.gender-btn').forEach(btn => {
+                const active = btn.dataset.gender === state.user.gender;
+                btn.className = active
+                    ? 'gender-btn py-3.5 px-2 rounded-xl border border-neutral-950 bg-neutral-950 text-white text-xs font-medium transition-colors'
+                    : 'gender-btn py-3.5 px-2 rounded-xl border border-neutral-300 bg-white text-neutral-800 text-xs font-medium hover:border-neutral-950 transition-colors';
+            });
+            document.querySelectorAll('.age-btn').forEach(btn => {
+                const active = btn.dataset.age === state.user.ageRange;
+                btn.className = (btn.dataset.age === '55+ ans' ? 'col-span-2 ' : '') + (active
+                    ? 'age-btn py-3 px-3 rounded-xl border border-neutral-950 bg-neutral-950 text-white text-xs font-medium transition-colors'
+                    : 'age-btn py-3 px-3 rounded-xl border border-neutral-300 bg-white text-neutral-800 text-xs font-medium hover:border-neutral-950 transition-colors');
+            });
+        }
+
+        document.querySelectorAll('.gender-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.user.gender = btn.dataset.gender;
+                document.getElementById('profile-error').classList.add('hidden');
+                highlightProfileButtons();
+            });
+        });
+        document.querySelectorAll('.age-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.user.ageRange = btn.dataset.age;
+                document.getElementById('profile-error').classList.add('hidden');
+                highlightProfileButtons();
+            });
+        });
+
+        async function saveProfileAndEnter() {
+            if (!state.user.gender || !state.user.ageRange) {
+                document.getElementById('profile-error').classList.remove('hidden');
+                return;
+            }
+            saveLocalBackup();
+            if (window.dbSaveUser) await window.dbSaveUser(state.user);
+
+            document.getElementById('header-user-badge').textContent = state.user.name;
+            renderExercises();
+            renderRunChallenges();
+            showScreen('screen-main');
+            showToast(`Bienvenue ${state.user.name}`);
+        }
+
+        /* =========================================================
+           ONGLETS FITNESS / COURSE
+           ========================================================= */
+        function switchMainTab(tab) {
+            const isFitness = tab === 'fitness';
+            document.getElementById('tab-fitness').classList.toggle('hidden', !isFitness);
+            document.getElementById('tab-run').classList.toggle('hidden', isFitness);
+            document.getElementById('floating-launch-bar').classList.toggle('hidden', !isFitness || state.selectedIds.length === 0);
+
+            document.getElementById('nav-btn-fitness').className = isFitness
+                ? 'py-3.5 flex flex-col items-center gap-1 text-neutral-950 border-t-2 border-neutral-950 -mt-px'
+                : 'py-3.5 flex flex-col items-center gap-1 text-neutral-400 border-t-2 border-transparent -mt-px';
+            document.getElementById('nav-btn-run').className = !isFitness
+                ? 'py-3.5 flex flex-col items-center gap-1 text-neutral-950 border-t-2 border-neutral-950 -mt-px'
+                : 'py-3.5 flex flex-col items-center gap-1 text-neutral-400 border-t-2 border-transparent -mt-px';
+        }
+
+        /* =========================================================
+           CATALOGUE DES 15 EXERCICES & SÉLECTION (MAX 5)
+           ========================================================= */
+        document.querySelectorAll('.filter-pos-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.posFilter = btn.dataset.filterPos;
+                document.querySelectorAll('.filter-pos-btn').forEach(b => {
+                    const active = b.dataset.filterPos === state.posFilter;
+                    b.className = active
+                        ? 'filter-pos-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium bg-neutral-950 text-white border border-neutral-950'
+                        : 'filter-pos-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium bg-white text-neutral-600 border border-neutral-200';
+                });
+                renderExercises();
+            });
+        });
+
+        function renderExercises() {
+            const list = document.getElementById('exercises-list');
+            const filtered = state.posFilter === 'all'
+                ? EXERCISES
+                : EXERCISES.filter(e => e.position === state.posFilter);
+
+            list.innerHTML = filtered.map(ex => {
+                const isSelected = state.selectedIds.includes(ex.id);
+                const diffClass = ex.difficulty === 'Intense' || ex.difficulty === 'Difficile'
+                    ? 'bg-neutral-950 text-white'
+                    : 'bg-neutral-100 text-neutral-700';
+
+                return `
+                <div class="rounded-2xl border ${isSelected ? 'border-neutral-950 ring-1 ring-neutral-950' : 'border-neutral-200'} bg-white p-3 flex items-center gap-3 transition-all">
+                    <button type="button" onclick="openDetailModal('${ex.id}')" class="w-16 h-16 rounded-xl bg-neutral-50 border border-neutral-200 p-1.5 shrink-0">
+                        ${svgPose(ex.pose, 1)}
+                    </button>
+                    <button type="button" onclick="openDetailModal('${ex.id}')" class="flex-1 min-w-0 text-left">
+                        <div class="flex items-center gap-1.5 mb-0.5 flex-wrap">
+                            <span class="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-600">${ex.position}</span>
+                            <span class="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded ${diffClass}">${ex.difficulty}</span>
+                        </div>
+                        <div class="text-sm font-semibold leading-snug truncate">${ex.name}</div>
+                        <div class="text-[11px] text-neutral-500 mt-0.5">${fmtTime(ex.duration)} · ${ex.equipment}</div>
+                    </button>
+                    <button type="button" onclick="toggleExerciseSelection('${ex.id}')"
+                        class="w-9 h-9 rounded-full shrink-0 flex items-center justify-center border ${isSelected ? 'bg-neutral-950 text-white border-neutral-950' : 'bg-white text-neutral-950 border-neutral-300'} text-sm font-medium transition-colors"
+                        aria-label="Sélectionner">
+                        ${isSelected ? '✓' : '+'}
+                    </button>
+                </div>`;
+            }).join('');
+
+            updateSelectionUI();
+        }
+
+        function toggleExerciseSelection(exId) {
+            const idx = state.selectedIds.indexOf(exId);
+            if (idx >= 0) {
+                state.selectedIds.splice(idx, 1);
+            } else {
+                if (state.selectedIds.length >= 5) {
+                    showToast('Maximum 5 exercices par parcours');
+                    return;
+                }
+                state.selectedIds.push(exId);
+            }
+            renderExercises();
+            if (state.detailExerciseId === exId) updateDetailButton();
+        }
+
+        function updateSelectionUI() {
+            const count = state.selectedIds.length;
+            document.getElementById('selection-counter').textContent = `${count} / 5`;
+            document.getElementById('launch-count').textContent = count;
+            const totalSec = state.selectedIds.reduce((sum, id) => {
+                const ex = EXERCISES.find(e => e.id === id);
+                return sum + (ex ? ex.duration : 0);
+            }, 0);
+            document.getElementById('launch-total-time').textContent = fmtTime(totalSec);
+
+            const isFitnessTab = !document.getElementById('tab-fitness').classList.contains('hidden');
+            document.getElementById('floating-launch-bar').classList.toggle('hidden', count === 0 || !isFitnessTab);
+        }
+
+        /* =========================================================
+           MODALE DÉTAIL COMPLET
+           ========================================================= */
+        function openDetailModal(exId) {
+            const ex = EXERCISES.find(e => e.id === exId);
+            if (!ex) return;
+            state.detailExerciseId = exId;
+            document.getElementById('detail-meta').textContent = `${ex.position} • ${ex.difficulty}`;
+            document.getElementById('detail-title').textContent = ex.name;
+            document.getElementById('detail-duration').textContent = fmtTime(ex.duration);
+            document.getElementById('detail-difficulty').textContent = ex.difficulty;
+            document.getElementById('detail-equipment').textContent = ex.equipment;
+
+            document.getElementById('detail-visual-steps').innerHTML = [1, 2, 3].map(step => `
+                <div class="rounded-xl border border-neutral-200 bg-neutral-50 p-2 text-center">
+                    <div class="h-16">${svgPose(ex.pose, step)}</div>
+                    <div class="text-[9px] uppercase tracking-wider text-neutral-400 mt-1">Étape ${step}</div>
+                </div>
+            `).join('');
+
+            document.getElementById('detail-steps-list').innerHTML = ex.steps.map((s, i) => `
+                <div class="flex gap-3 items-start">
+                    <span class="w-5 h-5 rounded-full bg-neutral-950 text-white text-[10px] font-semibold flex items-center justify-center shrink-0 mt-0.5">${i + 1}</span>
+                    <p>${s}</p>
+                </div>
+            `).join('');
+
+            updateDetailButton();
+            document.getElementById('modal-detail').classList.add('open');
+        }
+
+        function updateDetailButton() {
+            const btn = document.getElementById('btn-detail-toggle-select');
+            const selected = state.selectedIds.includes(state.detailExerciseId);
+            btn.textContent = selected ? 'Retirer du parcours' : 'Ajouter au parcours';
+            btn.className = selected
+                ? 'w-full py-3.5 rounded-xl bg-white text-neutral-950 border border-neutral-950 text-xs font-medium uppercase tracking-[0.14em] hover:bg-neutral-100 transition-all'
+                : 'w-full py-3.5 rounded-xl bg-neutral-950 text-white text-xs font-medium uppercase tracking-[0.14em] hover:bg-neutral-800 transition-all';
+        }
+
+        function toggleSelectFromDetail() {
+            if (!state.detailExerciseId) return;
+            toggleExerciseSelection(state.detailExerciseId);
+        }
+
+        function closeDetailModal() {
+            document.getElementById('modal-detail').classList.remove('open');
+            state.detailExerciseId = null;
+        }
+
+        /* =========================================================
+           SÉANCE ACTIVE (CHRONOMÈTRE GÉNÉRAL)
+           ========================================================= */
+        function startSelectedWorkout() {
+            if (state.selectedIds.length === 0) return;
+
+            // Enregistrement statistiques
+            state.selectedIds.forEach(id => {
+                state.localPicks[id] = (state.localPicks[id] || 0) + 1;
+            });
+            saveLocalBackup();
+            if (window.dbRecordExercisePicks) window.dbRecordExercisePicks(state.selectedIds);
+
+            state.workoutIndex = 0;
+            state.workoutElapsedSec = 0;
+            state.workoutPaused = false;
+            document.getElementById('btn-workout-pause').textContent = 'Pause chrono';
+            document.getElementById('workout-global-timer').textContent = '00:00';
+
+            clearInterval(state.workoutInterval);
+            state.workoutInterval = setInterval(() => {
+                if (!state.workoutPaused) {
+                    state.workoutElapsedSec++;
+                    document.getElementById('workout-global-timer').textContent = fmtTime(state.workoutElapsedSec);
+                }
+            }, 1000);
+
+            loadWorkoutStep();
+            showScreen('screen-workout');
+        }
+
+        function loadWorkoutStep() {
+            const exId = state.selectedIds[state.workoutIndex];
+            const ex = EXERCISES.find(e => e.id === exId);
+            if (!ex) return;
+
+            const total = state.selectedIds.length;
+            document.getElementById('workout-step-label').textContent = `Exercice ${state.workoutIndex + 1} / ${total}`;
+            document.getElementById('workout-current-duration').textContent = `Durée conseillée : ${fmtTime(ex.duration)}`;
+            document.getElementById('workout-progress-bar').style.width = `${((state.workoutIndex + 1) / total) * 100}%`;
+            document.getElementById('workout-pos-badge').textContent = ex.position;
+            document.getElementById('workout-diff-badge').textContent = ex.difficulty;
+            document.getElementById('workout-svg').innerHTML = svgPose(ex.pose, 2);
+            document.getElementById('workout-title').textContent = ex.name;
+            document.getElementById('workout-equipment').textContent = ex.equipment;
+            document.getElementById('workout-steps').innerHTML = ex.steps.map(s => `
+                <li class="flex items-start gap-2">
+                    <span class="w-1.5 h-1.5 rounded-full bg-neutral-950 mt-2 shrink-0"></span>
+                    <span>${s}</span>
+                </li>
+            `).join('');
+
+            document.getElementById('btn-workout-next').textContent =
+                state.workoutIndex < total - 1 ? 'Exercice suivant' : 'Terminer le parcours';
+        }
+
+        function openWorkoutExerciseDetail() {
+            const exId = state.selectedIds[state.workoutIndex];
+            if (exId) openDetailModal(exId);
+        }
+
+        function toggleWorkoutTimer() {
+            state.workoutPaused = !state.workoutPaused;
+            document.getElementById('btn-workout-pause').textContent = state.workoutPaused ? 'Reprendre' : 'Pause chrono';
+        }
+
+        function nextWorkoutExercise() {
+            playChime();
+            if (state.workoutIndex < state.selectedIds.length - 1) {
+                state.workoutIndex++;
+                loadWorkoutStep();
+            } else {
+                clearInterval(state.workoutInterval);
+                document.getElementById('done-title').textContent = `Bravo ${state.user.name} !`;
+                document.getElementById('done-total-time').textContent = fmtTime(state.workoutElapsedSec);
+                document.getElementById('done-count').textContent = state.selectedIds.length;
+                showScreen('screen-workout-done');
+            }
+        }
+
+        function confirmExitWorkout() {
+            clearInterval(state.workoutInterval);
+            showScreen('screen-main');
+        }
+
+        function returnToMainAfterWorkout() {
+            state.selectedIds = [];
+            renderExercises();
+            showScreen('screen-main');
+        }
+
+        /* =========================================================
+           COURSE À PIED SOLO & DÉFIS
+           ========================================================= */
+        function renderRunChallenges() {
+            document.getElementById('run-challenges-list').innerHTML = RUN_CHALLENGES.map(ch => `
+                <button type="button" onclick="selectRunChallenge('${ch.title}')"
+                    class="w-full text-left p-3.5 rounded-2xl border border-neutral-200 bg-white hover:border-neutral-950 transition-colors flex items-center justify-between gap-3">
+                    <div>
+                        <div class="text-sm font-semibold">${ch.title}</div>
+                        <div class="text-xs text-neutral-500 mt-0.5">${ch.desc}</div>
+                    </div>
+                    <span class="text-xs text-neutral-400">→</span>
+                </button>
+            `).join('');
+        }
+
+        function selectRunChallenge(title) {
+            state.runChallenge = title;
+            document.getElementById('run-active-challenge-label').textContent = title;
+            showToast(`Défi sélectionné : ${title}`);
+        }
+
+        function toggleRunTimer() {
+            const btn = document.getElementById('btn-run-toggle');
+            if (!state.runRunning) {
+                state.runRunning = true;
+                btn.textContent = 'Pause';
+                document.getElementById('btn-run-save').classList.remove('hidden');
+                state.runInterval = setInterval(() => {
+                    state.runElapsedSec++;
+                    document.getElementById('run-timer-display').textContent = fmtTime(state.runElapsedSec);
+                    const estKm = (state.runElapsedSec / 360).toFixed(2);
+                    document.getElementById('run-distance-display').textContent = `${estKm} km`;
+                }, 1000);
+            } else {
+                state.runRunning = false;
+                btn.textContent = 'Reprendre';
+                clearInterval(state.runInterval);
+            }
+        }
+
+        function resetRunTimer() {
+            state.runRunning = false;
+            clearInterval(state.runInterval);
+            state.runElapsedSec = 0;
+            document.getElementById('btn-run-toggle').textContent = 'Démarrer';
+            document.getElementById('run-timer-display').textContent = '00:00';
+            document.getElementById('run-distance-display').textContent = '0.00 km';
+            document.getElementById('btn-run-save').classList.add('hidden');
+        }
+
+        function saveRunSession() {
+            playChime();
+            showToast(`Sortie enregistrée (${fmtTime(state.runElapsedSec)})`);
+            resetRunTimer();
+        }
+
+        // Initialisation
+        loadLocalBackup();
+        if (state.user.name) document.getElementById('auth-name').value = state.user.name;
+        if (state.user.email) document.getElementById('auth-email').value = state.user.email;
+    </script>
+</body>
+</html>
